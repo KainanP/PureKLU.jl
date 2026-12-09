@@ -124,8 +124,12 @@ end
     K = fresh_factorization(A)
     bytes = @allocated klu_analyze!(K, P, Q)
     S = K.symbolic
-    symbolic_bytes = sizeof(S.Lnz) + sizeof(S.P) + sizeof(S.Q) + sizeof(S.R)
-    bitset_bytes = cld(n, 64) * sizeof(UInt64)
-    @test bytes <= symbolic_bytes + bitset_bytes + 1024
+    # `@allocated` includes the allocator's rounding, which differs between
+    # platforms (329,504 bytes here on macOS arm64, 321,920 on Linux), so
+    # compare with allocating the same arrays and bitset directly.
+    same_arrays(S, n) = (similar(S.Lnz), similar(S.P), similar(S.Q), similar(S.R), falses(n))
+    same_arrays(S, n)  # warm up
+    ref_bytes = @allocated same_arrays(S, n)
+    @test bytes <= ref_bytes + 1024
     @test S.P == P && S.Q == Q
 end
